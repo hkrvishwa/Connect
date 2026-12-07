@@ -789,3 +789,5 @@ class CustomBodyPrinter(delegate: Printer) : Printer by delegate {
     override fun printBody() = println("Custom Body")
 }
 ```
+
+When you hold a child object using a base class reference (val obj: Base = Child()), you can only read, write, and call properties and functions defined in the base class, because the reference type controls what is visible at compile time. However, if the child class overrides any of those base members, the child's version will still execute at runtime. Members created exclusively inside the child class remain hidden and cannot be accessed directly through the base reference. To read, write, or call those child-specific members, you must first type-check or cast the reference to the child class using is (smart cast) or as? (safe cast)
