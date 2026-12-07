@@ -770,3 +770,22 @@ class DogShelter : AnimalShelter() {
     override fun adopt(): Dog = Dog()
 }
 ```
+
+
+Favoring composition over inheritance (by delegation)  
+When a class is final (the Kotlin default) and cannot be inherited, Kotlin makes composition effortless using the by keyword. A class can implement an interface by delegating all its methods to an internal instance, while overriding only what it needs:  
+```kotlin
+interface Printer {
+    fun printHeader()
+    fun printBody()
+}
+class StandardPrinter : Printer {
+    override fun printHeader() = println("=== HEADER ===")
+    override fun printBody() = println("Standard Body")
+}
+// Reuses StandardPrinter's implementation without inheriting from it!
+class CustomBodyPrinter(delegate: Printer) : Printer by delegate {
+    // Only override what needs to change; printHeader() is forwarded automatically
+    override fun printBody() = println("Custom Body")
+}
+```
