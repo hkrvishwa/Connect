@@ -640,3 +640,133 @@ private set // Getter is public, Setter is private
 
 #### Encapsulation
 Encapsulation in Kotlin is the practice of bundling data (properties) and behavior (methods) into a single unit while using visibility modifiers (private, protected, internal, public) across properties, functions, constructors, and classes to hide internal implementation details and expose only a safe, controlled public interface
+
+#### Inheritance 
+Inheritance in Kotlin is an object-oriented programming mechanism that allows a new class (subclass/child) to reuse, extend, and modify the properties and behaviors of an existing class (superclass/parent). 
+
+Unlike Java, all classes, functions, and properties in Kotlin are final by default—meaning they cannot be inherited or overridden unless explicitly marked with the open keyword  
+
+```kotlin
+open class Vehicle(val brand: String) {
+    open val maxSpeed: Int = 100
+    open fun drive() {
+        println("$brand is driving at up to $maxSpeed km/h")
+    }
+}
+class SportsCar(brand: String, override val maxSpeed: Int) : Vehicle(brand) {
+    // makes this method open to further subclasses unless marked final
+    override fun drive() {
+        super.drive() // Optional: call parent implementation
+        println("$brand switches to sport mode!")
+    }
+}
+```
+
+Constructor initialization 
+```kotlin
+open class Employee(val name: String, val id: Int)
+// Case A: Primary constructor present
+class Developer(name: String, id: Int, val language: String) : Employee(name, id)
+// Case B: No primary constructor -> use 'super' in secondary constructors
+class Manager : XYZClass {
+    val department: String
+
+    constructor(name: String, id: Int, department: String) : super(name, id) {
+        this.department = department
+    }
+}
+```
+
+Overriding rules & edge cases 
+• Stopping further overrides: An overridden member is implicitly open to grandchildren classes. To stop inheritance down the chain, mark it final override. 
+• val vs. var overrides: You can override a val property with a var property (because val generates a getter, and var adds a setter), but you cannot override a var with a val. 
+• Initialization order pitfall (Crucial): During object creation, the base class constructor executes before the derived class properties are initialized. Never access an open property inside a base class init block or constructor, or it will read the default uninitialized value (0 or null).  
+```kotlin
+open class Base {
+    open val value: Int = 10
+    init {
+        // DANGER: Prints 0 when Derived is instantiated because Derived.value isn't initialized yet!
+        println("Base init sees value: $value") 
+    }
+}
+class Derived : Base() {
+    override val value: Int = 42
+}
+```
+
+1. Polymorphism applies to getters: In Kotlin, val value compiles down to a hidden backing field and a getValue() method. Because value is open and overridden in Derived, calling $value inside Base's init block actually invokes Derived's overridden getValue() method. 
+2. Initialization order: A parent class (Base) is always initialized before its child class (Derived). 
+3. Uninitialized backing field: When Base's init block runs, Derived's constructor and property initializers (= 42) have not executed yet. Therefore, Derived's backing field still holds the JVM default value for an Int, which is 0 (if it were a String, it would be null and could throw a NullPointerException). 
+
+Resolving diamond conflicts
+Kotlin supports single class inheritance (a class can only inherit from one superclass) to avoid the classic "diamond problem." However, a class can implement multiple interfaces. If a superclass and an interface define the same default method, you must explicitly resolve the conflict using super<Type>
+```kotlin
+open class Camera {
+    open fun capture() = println("Capturing photo")
+}
+interface VideoRecorder {
+    fun capture() = println("Recording video")
+}
+class Smartphone : Camera(), VideoRecorder {
+    override fun capture() {
+        super<Camera>.capture()        // Calls Camera's implementation
+        super<VideoRecorder>.capture() // Calls VideoRecorder's implementation
+    }
+}
+```
+
+```kotlin
+open class Shape {
+    // Parent contract: guarantees you can READ 'color' (has a getter)
+    open val color: String = "Transparent"
+}
+class Circle : Shape() {
+    // Child fulfills the read contract AND adds the ability to WRITE (adds a setter)
+    override var color: String = "Red"
+}
+fun main() {
+    val circle = Circle()
+    circle.color = "Blue"       // Works: accessed as Circle (var)
+    println(circle.color)       // Outputs: Blue
+
+    val shape: Shape = circle   // Upcast to parent type
+    println(shape.color)        // Works: Shape only needs the getter (outputs: Blue)
+    // shape.color = "Green"    // Compile error: Shape reference only exposes read access
+    // if (shape is Circle) {
+    //    shape.color = "Green"  // Works! Kotlin smart-casts 'shape' to 'Circle'
+   //  }
+}
+```
+
+
+Calling outer superclass methods (super@OuterClass)   
+```kotlin
+open class BaseScreen {
+    open fun render() = println("Rendering base screen")
+}
+class HomeScreen : BaseScreen() {
+    override fun render() = println("Rendering home screen")
+
+    inner class RefreshButton {
+        fun onClick() {
+            render()                  // Calls HomeScreen.render()
+            super@HomeScreen.render() // Calls BaseScreen.render() directly!
+        }
+    }
+}
+```
+
+Covariant return types when overriding     
+When overriding a function or val property, the subclass doesn't have to return the exact same type—it can return a more specific subtype (covariance)  
+```kotlin
+open class Animal
+class Dog : Animal() {
+    fun bark() = println("Woof!")
+}
+open class AnimalShelter {
+    open fun adopt(): Animal = Animal()
+}
+class DogShelter : AnimalShelter() {
+    override fun adopt(): Dog = Dog()
+}
+```
