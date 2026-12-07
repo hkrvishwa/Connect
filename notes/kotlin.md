@@ -791,3 +791,61 @@ class CustomBodyPrinter(delegate: Printer) : Printer by delegate {
 ```
 
 When you hold a child object using a base class reference (val obj: Base = Child()), you can only read, write, and call properties and functions defined in the base class, because the reference type controls what is visible at compile time. However, if the child class overrides any of those base members, the child's version will still execute at runtime. Members created exclusively inside the child class remain hidden and cannot be accessed directly through the base reference. To read, write, or call those child-specific members, you must first type-check or cast the reference to the child class using is (smart cast) or as? (safe cast)
+
+#### Polymorphism  
+ "many forms"—the ability for a single interface, superclass, or function name to represent different underlying implementations  
+
+example for polymorphism are 
+1.Overloading  
+2.Overriding  
+3.Generics   
+4.Sealed Hierarchy  (Algebraic Polymorphism)   
+5.Extension functions (Ad-Hoc Polymorphism via Extension Functions)     
+
+Compile-Time Polymorphism   
+methods overloading factors-> Number of parameters , Data types of parameters , Order of parameter types , Receiver type (for extension functions)
+methods overloading will not effect -> Return type , Visibility modifiers
+
+method overloading special case
+fun process(items: List<String>) { ... }
+fun process(items: List<Int>) { ... } // here parametrs type is different still  we get error
+
+This error happens because Kotlin compiles down to Java bytecode, and the JVM erases generic type information (<String> and <Int>) at runtime
+
+```kotlin
+//solution 1
+fun process(items: List<String>) {
+    println("Processing strings")
+}
+@JvmName("processInts")
+fun process(items: List<Int>) {
+    println("Processing ints")
+}
+fun main() {
+    process(listOf("A", "B")) // Calls the String version
+    process(listOf(1, 2))     // Calls the Int version
+}
+
+//solution 2
+fun process(items: List<*>) {
+    when (items.firstOrNull()) {
+        is String -> println("Processing strings")
+        is Int -> println("Processing ints")
+    }
+}
+
+//solution 3
+inline fun <reified T> process(items: List<T>) {
+    when (T::class) {
+        String::class -> println("Processing strings: $items")
+        Int::class -> println("Processing ints: $items")
+        else -> println("Unsupported list type")
+    }
+}
+```
+ 
+Method overriding  
+method overriding, the child method must strictly match the parent method's name, parameter types, and number of parameters, while the return type must be the same or a subtype.    
+Return Type (Covariant Return Types) = If the parent returns String? (nullable), the child can return String (non-null), because String is a subtype of String?. The reverse is illegal    
+Visibility Modifier =  Can stay the same or become more permissive (wider), but never more restrictive   
+
