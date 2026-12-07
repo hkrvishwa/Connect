@@ -638,5 +638,5 @@ internal -  If you make a class or function internal, it is visible to everythin
 var username: String = "Guest"    
 private set // Getter is public, Setter is private    
 
-####Encapsulation
+#### Encapsulation
 Encapsulation in Kotlin is the practice of bundling data (properties) and behavior (methods) into a single unit while using visibility modifiers (private, protected, internal, public) across properties, functions, constructors, and classes to hide internal implementation details and expose only a safe, controlled public interface
