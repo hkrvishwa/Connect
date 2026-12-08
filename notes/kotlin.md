@@ -908,7 +908,7 @@ open class Person {
 ```
 
 
-Functional (SAM) Interfaces
+Functional (SAM) Interfaces   
 A Single Abstract Method/member (SAM) interface—marked with fun interface—contains exactly one abstract method (though it can have multiple non-abstract methods). This allows you to instantiate the interface concisely using a lambda expression instead of an anonymous object   
 ```kotlin
 // 1. Add 'fun' keyword (must have exactly ONE abstract method)
