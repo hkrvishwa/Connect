@@ -849,3 +849,89 @@ method overriding, the child method must strictly match the parent method's name
 Return Type (Covariant Return Types) = If the parent returns String? (nullable), the child can return String (non-null), because String is a subtype of String?. The reverse is illegal    
 Visibility Modifier =  Can stay the same or become more permissive (wider), but never more restrictive   
 
+#### Abstraction
+
+Abstraction in Kotlin is an object-oriented programming (OOP) principle that hides complex internal implementation details and exposes only essential features or contracts to the user. In Kotlin, abstraction spans from foundational OOP constructs like abstract classes and interfaces to advanced language features like sealed hierarchies, delegation, and generics   
+
+abstract classes and abstract members are inherently open for inheritance  
+They can hold both abstract members (no body/initial value) and concrete members (implemented methods and properties with backing fields).  
+Abstract classes can have constructors and maintain state   
+```kotlin
+abstract class Vehicle(val brand: String) { // Constructor & concrete state
+    abstract val maxSpeed: Int              // Abstract property (must be overridden)
+    
+    abstract fun drive()                    // Abstract method (no body)
+    
+    fun honk() {                            // Concrete method (inherited as-is)
+        println("$brand goes beep!")
+    }
+}
+class Car(brand: String, override val maxSpeed: Int) : Vehicle(brand) {
+    override fun drive() {
+        println("Driving $brand at up to $maxSpeed km/h")
+    }
+}
+```
+
+Interfaces
+No Backing State. Interfaces cannot store state in backing fields or have constructors; properties in interfaces must either be abstract or provide custom getters/setters   
+Default Implementations. Interface methods can include default bodies  
+you can pass parameters (and even give them default values) to functions with bodies inside an interface.  
+Conflict Resolution. If a class implements two interfaces with identical method signatures, it must override the method and use super<InterfaceName> to disambiguate   
+
+```kotlin
+interface Player {
+    // ❌ ERROR: Property initializers are not allowed in interfaces
+    // This tries to create memory (a backing field) to store "0"
+    val score: Int = 0 
+}
+interface User {
+    val lastName: String
+    val fullName: String
+        get() = "$firstName $lastName"
+}
+abstract class GameCharacter {
+    // ❌ ERROR: Property must be initialized or be abstract
+    var health: Int
+    // ✅ FIX 1: Give it a default value (creates a backing field)
+    var health: Int = 100
+    // ✅ FIX 2: Mark it abstract (no backing field; child class must override it)
+    abstract var health: Int
+}
+open class Person {
+    // ❌ ERROR: Property must be initialized or be abstract
+    // open var age: Int 
+
+    // ✅ VALID: Must have an initial value (or a custom getter/setter)
+    open var age: Int = 0
+}
+```
+
+
+Functional (SAM) Interfaces
+A Single Abstract Method/member (SAM) interface—marked with fun interface—contains exactly one abstract method (though it can have multiple non-abstract methods). This allows you to instantiate the interface concisely using a lambda expression instead of an anonymous object   
+```kotlin
+// 1. Add 'fun' keyword (must have exactly ONE abstract method)
+fun interface OnClickListener {
+    fun onClick(buttonName: String)
+}
+
+fun setListener(listener: OnClickListener) {
+    listener.onClick("Submit")
+}
+
+fun main() {
+    // Clean, readable lambda! Kotlin handles the object creation under the hood.
+    setListener { buttonName ->
+        println("$buttonName clicked!")
+    }
+
+    //without 'fun' keyword in interface OnClickListener
+    // Verbose boilerplate just to run one print statement!
+    setListener(object : OnClickListener {
+        override fun onClick(buttonName: String) {
+            println("$buttonName clicked!")
+        }
+    })
+}
+```
