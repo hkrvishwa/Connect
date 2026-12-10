@@ -935,3 +935,114 @@ fun main() {
     })
 }
 ```
+
+#### Special Classes  = 1.Data classes
+Data classes are designed purely to hold data. The compiler automatically generates boilerplate code so you don't have to write it   
+The compiler generates equals(), toString(), copy() , hashCode()  and componentN() functions (which enable destructuring)   
+The primary constructor must have at least one parameter marked with val or var. Data classes cannot be abstract, open, sealed, or inner    
+Only properties declared in the primary constructor are used in the generated equals(), toString(), copy()  , hashCode()  ,  componentN() , implementations. Properties declared inside the class body are ignored by these functions.     
+data class can implement interfaces and extend from an abstract or open class   
+
+```kotlin
+data class User(val id: Int, val name: String) {
+    var activeSessions: Int = 0 // Ignored in equals(), toString(), copy()
+}
+fun main() {
+    val u1 = User(1, "Aarav")
+    val u2 = User(1, "Aarav")
+    
+    println(u1 == u2) // true (structural equality)
+    println(u1)       // User(id=1, name=Aarav)
+    
+    // Copying with modification
+    val u3 = u1.copy(name = "Priya")
+    
+    // Destructuring declaration
+    val (userId, userName) = u3
+    println("$userId: $userName") // 1: Priya
+}
+```
+• Normal classes: equals() checks referential equality (memory address) because it inherits the default behavior directly from Any.  
+• Data and value classes: The compiler automatically generates equals() to check structural equality using only the properties declared in the primary constructor.  
+Unlike equals() and toString(), the copy() method is only generated for data class types and does not exist in normal classes       
+hashCode() is inherited from the root Any class and returns an integer (Int) representing the object, with normal classes generating a hash from their memory address and data classes generating a hash from their primary constructor property values    
+Its main job is to allow hash-based collections like HashMap, HashSet, and LinkedHashSet to store and retrieve objects quickly     
+```kotlin
+class NormalUser(val name: String, val age: Int)
+
+data class DataUser(val name: String, val age: Int) {
+    var role: String = "Member" // Ignored by auto-generated hashCode()
+}
+
+fun main() {
+    val normal1 = NormalUser("Alex", 25)
+    val normal2 = NormalUser("Alex", 25)
+    println(normal1.hashCode() == normal2.hashCode()) // false (different memory addresses)
+
+    val data1 = DataUser("Alex", 25)
+    val data2 = DataUser("Alex", 25)
+    println(data1.hashCode() == data2.hashCode())     // true (same primary constructor values)
+}
+//data class hascode kotlin genrates internally like this
+override fun hashCode(): Int {
+    var result = id.hashCode()
+    result = 31 * result + (name?.hashCode() ?: 0) //if property is null , it takes '0'
+    result = 31 * result + role.hashCode()
+    result = 31 * result + active.hashCode()
+    return result
+}
+
+data class User(val name: String, val age: Int) {
+    var isActive: Boolean = true // Body property: NO component3() is generated!
+}
+
+val user = User("Alice", 25)
+val (n, a) = user // Works automatically via component1() and component2()
+val name = user.component1() //same order as priamary constructor in data class
+val age = user.component2()
+```
+
+#### Special Classes  = 2.Enum classes
+Enum classes represent a fixed, compile-time set of constants. In Kotlin, each enum constant is actually a singleton object instance of the enum class    
+Enums can hold properties, define methods, implement interfaces, and even override methods per constant using anonymous classes     
+Every enum constant has name (String) and ordinal (Int position), plus the modern entries property     
+```kotlin
+enum class OrderStatus(val isFinal: Boolean) {
+    PENDING(false) {
+        override fun nextStep() = "Awaiting payment"
+    },
+    SHIPPED(false) {
+        override fun nextStep() = "In transit"
+    },
+    DELIVERED(true) {
+        override fun nextStep() = "Order complete"
+    }; // Semicolon required to separate constants from members
+
+    abstract fun nextStep(): String
+}
+fun main() {
+    val status = OrderStatus.SHIPPED
+    println(status.isFinal)    // false
+    println(status.nextStep()) // In transit
+    println(status.name) //SHIPPED
+    println(status.ordinal) // 1 , 0 = PENDING..etc
+    for (item in OrderStatus.entries) {
+        println("${item.ordinal}: ${item.isFinal} -> ${item.nextStep()}")
+    }
+}
+```
+
+#### Nested and inner classes
+• Nested class (Default,class). Equivalent to Java's static class. It does not hold a reference to the outer class instance, preventing memory leaks.  
+• Inner class (inner class keyword). Holds a reference to the outer class instance and can access its private properties and functions.
+inner class is tied to a specific instance of its outer class, so Kotlin forbids static-like members (companion object) inside inner classes. 
+```kotlin
+val nested = Outer.Nested()        // No Outer instance needed
+val inner = Outer().Inner()        // Requires an Outer instance
+println(inner.reveal())            // Accessing: Outer Secret
+```
+
+
+
+
+ 
