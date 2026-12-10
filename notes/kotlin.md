@@ -1034,7 +1034,7 @@ fun main() {
 
 #### Nested and inner classes
 • Nested class (Default,class). Equivalent to Java's static class. It does not hold a reference to the outer class instance, preventing memory leaks.  
-• Inner class (inner class keyword). Holds a reference to the outer class instance and can access its private properties and functions.
+• Inner class (inner class keyword). Holds a reference to the outer class instance and can access its private properties and functions.  
 inner class is tied to a specific instance of its outer class, so Kotlin forbids static-like members (companion object) inside inner classes. 
 ```kotlin
 val nested = Outer.Nested()        // No Outer instance needed
