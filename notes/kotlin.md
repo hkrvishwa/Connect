@@ -1005,7 +1005,8 @@ val age = user.component2()
 #### Special Classes  = 2.Enum classes
 Enum classes represent a fixed, compile-time set of constants. In Kotlin, each enum constant is actually a singleton object instance of the enum class    
 Enums can hold properties, define methods, implement interfaces, and even override methods per constant using anonymous classes     
-Every enum constant has name (String) and ordinal (Int position), plus the modern entries property     
+Every enum constant has name (String) and ordinal (Int position), plus the modern entries property      
+enum class can implement interfaces but can not extend from open/abstarct class,each enum constant has to implement interface method   
 ```kotlin
 enum class OrderStatus(val isFinal: Boolean) {
     PENDING(false) {
@@ -1032,17 +1033,103 @@ fun main() {
 }
 ```
 
-#### Nested and inner classes
+#### Special Classes  =  3.Nested and inner classes
 • Nested class (Default,class). Equivalent to Java's static class. It does not hold a reference to the outer class instance, preventing memory leaks.  
 • Inner class (inner class keyword). Holds a reference to the outer class instance and can access its private properties and functions.  
-inner class is tied to a specific instance of its outer class, so Kotlin forbids static-like members (companion object) inside inner classes. 
+inner class is tied to a specific instance of its outer class, so Kotlin forbids static-like members (companion object) inside inner classes.  
+Yes, both nested and inner classes can extend classes and implement interfaces just like normal top-level classes in Kotlin.  
 ```kotlin
 val nested = Outer.Nested()        // No Outer instance needed
 val inner = Outer().Inner()        // Requires an Outer instance
 println(inner.reveal())            // Accessing: Outer Secret
 ```
+While an inner class can extend normal classes freely, if another class tries to extend an inner class, the subclass itself must also be an inner class inside the same outer class (or a subclass of the outer class), because an inner class cannot exist without an instance of its outer class.     
+both nested and inner class can be extended by making it open keyword  
 
+#### Special Classes  = 4.Object declarations
+Creates a thread-safe singleton lazily on first access   
+No primary or secondary constructors   
+init block   
+You cannot subclass an object   
+An object can inherit from an open class, an abstract class, or implement one or more interfaces. If the parent class has a constructor, you pass the arguments right in the object header   
+```kotlin
+open class Logger(val tag: String)
+interface Printable { fun printLog() }
 
+// Valid: Singleton inherits from Logger and implements Printable
+object AppLogger : Logger("APP_TAG"), Printable {
+    override fun printLog() {
+        println("Logging with $tag")
+    }
+}
 
+//If you need singleton object with constructor then create class with singleton design pattern
+```
+#### Special Classes  = 5.Companion objec
+Companion object. An object tied to a class, allowing you to call its members using the class name (like static methods), while still being a real object that can implement interfaces or inherit from an open class or an abstract class   
+```kotlin
+// 2. Companion Object implementing an interface
+class Database private constructor() {
+    companion object : Factory<Database> {
+        override fun create(): Database = Database()
+    }
+}
+```
 
+####  Special Classes  = 6.Sealed classes and sealed interfaces
+Sealed types represent restricted class hierarchies. Unlike enums (where each constant has only one instance with identical properties), subclasses of a sealed class can have multiple instances and completely different states/properties       
+All direct subclasses must be declared in the same package and module. Because the compiler knows every possible subtype at compile time, when expressions do not require an else branch   
+Yes, a Kotlin sealed class can extend a regular class (including another sealed class) and implement multiple interfaces.   
+```kotlin
+sealed interface NetworkResult<out T> {
+    data class Success<T>(val data: T) : NetworkResult<T>
+    data class Error(val code: Int, val message: String) : NetworkResult<Nothing>
+    data object Loading : NetworkResult<Nothing> // Singleton state
+}
+fun renderUI(result: NetworkResult<String>) {
+    // Exhaustive 'when': no 'else' branch needed
+    when (result) {
+        is NetworkResult.Success -> println("Data: ${result.data}")
+        is NetworkResult.Error -> println("Error ${result.code}: ${result.message}")
+        NetworkResult.Loading -> println("Spinner showing...")
+    }
+}
+```
+
+####  Special Classes  = 7.value class
+A value class in Kotlin (declared with @JvmInline value class) is a lightweight wrapper around a single value that gives you type safety without runtime memory overhead.   
+```kotlin
+@JvmInline
+value class UserId(val id: String) //property must  (val), never mutable (var).
+//add secondary constructors
+@JvmInline
+value class OrderId(val id: String)
+
+fun fetchOrder(userId: UserId, orderId: OrderId) {
+    // At runtime, this compiles down to taking two raw Strings!
+    println("Fetching order ${orderId.id} for user ${userId.id}")
+}
+
+fun main() {
+    val user = UserId("U-123")
+    val order = OrderId("O-999")
+
+    fetchOrder(user, order) // Compiles
+    // fetchOrder(order, user) // Compile-time error! Prevents bugs.
+}
+```
+value class can implement interfaces, but it cannot extend other classes (nor can it be extended, as it is always final)   
+
+You cannot declare extra properties with backing fields inside the class body, because a value class only holds one value in memory. However, you can declare computed properties (properties that only have a get()).     
+```kotlin
+@JvmInline
+value class FullName(val name: String) {
+    // ❌ Error: Value class cannot have properties with backing fields
+    // val length = name.length 
+
+    // ✅ Allowed: Computed property (no extra memory stored)
+    val firstName: String
+        get() = name.substringBefore(" ")
+}
+```
  
