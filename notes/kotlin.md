@@ -1342,3 +1342,45 @@ fun main() {
     )
 }
 ```
+
+
+#### Generics 5.Upper bounds (:) and  Multiple constraints
+Restricting a type parameter to a specific supertype (e.g., <T : Number>) instead of the default Any?.   
+use the where clause when a generic type parameter needs to satisfy more than one upper bound (like multiple interfaces, or one class and multiple interfaces) simultaneously   
+```kotlin
+class DataProcessor<T>(val item: T) where T : CharSequence, T : Comparable<T> {}
+interface Repository<T> where T : Any, T : Comparable<T> { }
+fun <T> sortAndPrint(list: List<T>) where T : CharSequence, T : Comparable<T> { }
+
+val <T> T.isBlankAndComparable: Boolean
+        where T : CharSequence, T : Comparable<T>
+get() = this.isBlank()
+
+fun <T, R> transform(input: T): R where T : CharSequence, T : Comparable<T>, R : Any
+```
+
+#### Generics 6.non-nullable types (T & Any)
+This solves a Java interop conflict where a generic class allows null in general, but a single method uses @NotNull to reject it   
+T & Any strictly banning null on a specific method or variable    
+```java
+public interface JavaProcessor<T> { //creation can be both null and non-null
+    void process(@NotNull T item); // Method strictly forbids null
+    T getLastItem();               // Method allows returning null
+}
+```
+```kotlin
+class KotlinProcessor<T> : JavaProcessor<T> { //accept nullable
+    // 1. 'item' is strictly non-null, satisfying Java's @NotNull
+    override fun process(item: T & Any) { 
+        println(item.length) // Safe! Guaranteed not null.
+    }
+
+    // 2. Other methods can still use nullable T freely
+    override fun getLastItem(): T? = null 
+}
+
+// 3. Users can still instantiate it with a nullable type!
+val processor = KotlinProcessor<String?>() 
+processor.process("Hello") // Works!
+processor.process(null)    // Compiler Error! Caught safely at compile time.
+```
