@@ -309,6 +309,79 @@ println(result) // 30
 #### Extension
 Adds new functionality to an existing class without inheriting from it or modifying its source code. 
 fun String.shout() = this + "!"
+```kotlin
+fun String?.orDefault(default: String = "Guest"): String {
+    return if (this.isNullOrBlank()) default else this
+}
+
+// Nullable extension property
+val Int?.isPositive: Boolean
+    get() = this != null && this > 0
+
+fun main() {
+    val name: String? = null
+    val count: Int? = null
+
+    // Notice NO '?.' is needed when calling!
+    println(name.orDefault())  // Output: Guest
+    println(count.isPositive)  // Output: false
+}
+```
+member extensions are extension functions or properties declared inside another class (or interface)  
+```kotlin
+class Host {
+    fun printInfo() = println("Host info")
+
+    fun Target.inspect() {
+        printInfo()           // Calls Target.printInfo() (extension receiver wins)
+        this@Host.printInfo() // Calls Host.printInfo() (dispatch receiver)
+    }
+}
+
+class Formatter(val prefix: String) {
+    fun String.addPrefix() = "$prefix: $this"
+
+    fun formatMessage(msg: String): String {
+        return msg.addPrefix() // Works directly because 'this' is Formatter
+    }
+}
+//access extension member fun outside class
+fun main() {
+    val formatter = Formatter("INFO")
+
+    // Option A: Using with()
+    val result1 = with(formatter) {
+        "System started".addPrefix() // Output: INFO: System started
+    }
+
+    // Option B: Using run() (especially useful if formatter is nullable: formatter?.run { ... })
+    val result2 = formatter.run {
+        "User logged in".addPrefix() // Output: INFO: User logged in
+    }
+}
+
+//another way to access
+fun useFormatter(prefix: String, block: Formatter.() -> Unit) {
+    Formatter(prefix).block()
+}
+
+fun main() {
+    useFormatter("WARN") {
+        println("Low memory".addPrefix()) // Output: WARN: Low memory
+    }
+}
+
+inline fun <T, R> with(receiver: T, block: T.() -> R): R {
+    return receiver.block()
+}
+
+// 2. Your custom 'useFormatter' (specialized for Formatter)
+fun useFormatter(prefix: String, block: Formatter.() -> Unit) {
+    Formatter(prefix).block()
+}
+```
+If a class already has a member function with the exact same name and parameter signature as an extension function, the member function always takes priority   
+
 
 ### Operator fun
 An operator function lets you define how operators like +, -, *, [], ==, etc. behave for your own classes.
@@ -383,6 +456,24 @@ fun test() {
     println("Done")
 }
 //crossinline keeps the lambda eligible for inlining, but prevents it from doing a non-local return.
+```
+#### Scope Functions
+• let: Uses it and returns the lambda result—best for null-checks (?.let) and transforming values.  
+• run: Uses this and returns the lambda result—best for configuring an object while computing a new result.      
+• with: Uses this and returns the lambda result—best for grouping multiple function calls on an already-initialized, non-null object.  
+• apply: Uses this and returns the object itself—best for initializing or configuring an object's properties.      
+• also: Uses it and returns the object itself—best for side effects like logging or debugging inside call chains.  
+```kotlin
+data class User(var name: String = "", var age: Int = 0)
+
+fun main() {
+    val user = User().apply { name = "Ananya"; age = 25 } // 1. apply: configure & return object
+        .also { println("Created: $it") }                 // 2. also: side-effect & return object
+
+    val summary = with(user) { "$name ($age)" }           // 3. with: group calls & return result
+    val nameLen = user.name.let { it.length }             // 4. let: transform/null-check & return result
+    val isAdult = user.run { age >= 18 }                  // 5. run: compute result using 'this'
+}
 ```
 
 #### Exception
@@ -1132,4 +1223,122 @@ value class FullName(val name: String) {
         get() = name.substringBefore(" ")
 }
 ```
- 
+#### Generics 1.Generic classes and interfaces
+A generic class in Kotlin is a class that works with a placeholder data type (<T>) instead of a fixed type like String or Int, letting you reuse the same class safely for any data type   
+```kotlin
+class Box<T>(private var item : T) {
+    fun getItem() : T  = item
+    fun updateItem(newItem : T) {
+        item = newItem
+    }
+}
+// val numberBox = Box(42)
+// val numberBox = Box<Int?>(null) //type is required
+//class CalculatorBox<T : Number>(val number : T) { ..allowing Number and its sub-type
+
+interface Repository<T> {
+    fun save(item : T)
+    fun getAll() : List<T>
+}
+class NoteRepository : Repository<String> {..//Lock in a Specific Type (Non-Generic Class)
+class MemoryRepository<T> : Repository<T> { ..// Keep the Class Generic
+// If an interface has two placeholders like <T, ID>, a class can lock in one (e.g., Int) and leave the other (T) open
+```
+
+#### Generics 2.Generic functions and extension functions
+```kotlin
+// Converts an input of type T into an output of type R
+fun <T, R> transform(input : T, converter : (T) -> R) : R {
+return converter(input)
+}
+
+// Swaps two elements in ANY MutableList generic extension
+fun <T> MutableList<T>.swap(index1 : Int, index2 : Int) {
+   //.....
+}
+// Only accepts types that can be compared (Int, String, Double, etc.)
+fun <T : Comparable<T>> findMax(a : T, b : T) : T {
+    return if (a > b) a else b
+}
+//reified preserve type at runtime as java erases type at run time
+// Upper bound ': Number' restricts T to numbers only
+inline fun <reified T : Number> List<Any>.filterNumbersByType() : List<T> {
+    val result = mutableListOf<T>()
+    for (item in this) {
+        if (item is T) { // ✅ Runtime type check works because of 'reified'
+            result.add(item)
+        }
+    }
+    return result
+}
+```
+#### Generics 3.Generic properties
+In Kotlin, generic properties are allowed ONLY as extension properties—regular (non-extension) properties cannot declare their own type parameters   
+```kotlin
+// '<T>' is used in the receiver type 'List<T>'
+val <T> List<T>.secondOrNull : T?
+    get() = if (this.size >= 2) this[1] else null
+// you cannot create a write-only property with only set—every var property (including generic extension properties) is required to have a get() method.
+
+// ❌ COMPILE ERROR: Type parameter of a property must be used in its receiver type
+val <T> defaultValue : T? = null
+
+//Partial Type Inference with Underscore
+fun <T, R> createDefaultPair(value : T) : Pair<T, R?> {
+    return Pair(value, null)
+}
+
+fun main() {
+    // Kotlin infers T = String from "Hello", while you explicitly set R = Int
+    val pair = createDefaultPair<_, Int>("Hello") // Pair<String, Int?>
+}
+```
+#### Generics 4.Generic type aliases
+```kotlin
+// 1. Partial type application (fixing one type parameter, leaving the other open)
+typealias StringMap<V> = Map<String, V>
+typealias MutableStringMap<V> = MutableMap<String, V>
+
+// 2. Simplifying deeply nested collections
+typealias GroupedItems<K, V> = Map<K, List<V>>
+
+// 3. Naming generic function types and callbacks
+typealias Predicate<T> = (T) -> Boolean
+typealias ResultCallback<T> = (Result<T>) -> Unit
+
+// 4. Adding upper-bound constraints to generic parameters
+typealias NumberList<T : Number> = List<T>
+
+// --- Usage Example ---
+
+fun <T> filterItems(
+    items: GroupedItems<String, T>,
+    predicate: Predicate<T>,
+    onComplete: ResultCallback<StringMap<List<T>>>
+) {
+    val filtered: MutableStringMap<List<T>> = mutableMapOf()
+    
+    for ((category, list) in items) {
+        filtered[category] = list.filter(predicate)
+    }
+    
+    onComplete(Result.success(filtered))
+}
+
+fun main() {
+    val inventory: GroupedItems<String, Int> = mapOf(
+        "Electronics" to listOf(10, 25, 5),
+        "Books" to listOf(50, 2, 18)
+    )
+
+    // Because aliases are interchangeable with the underlying types, 
+    // standard library functions and lambdas work seamlessly.
+    filterItems(
+        items = inventory,
+        predicate = { stock -> stock > 10 },
+        onComplete = { result ->
+            println(result.getOrNull()) // Output: {Electronics=[25], Books=[50, 18]}
+        }
+    )
+}
+```
