@@ -1384,3 +1384,98 @@ val processor = KotlinProcessor<String?>()
 processor.process("Hello") // Works!
 processor.process(null)    // Compiler Error! Caught safely at compile time.
 ```
+
+#### Generics 7.varince
+InVarince   
+Invariance means MutableList<Dog> is not a subtype of MutableList<Animal>—even though Dog is a subtype of Animal   
+
+Covariance
+Covariance (out) allows a read-only generic type holding a specific subtype (like List<Int>) to be safely treated as a generic type holding its supertype (like List<Number>)   
+```kotlin
+class Box<out T>(val item: T) // Added 'out'
+
+val dogBox: Box<Dog> = Box(Dog())
+val animalBox: Box<Animal> = dogBox //VALID! Subtype -> Supertype works
+
+class Box<out T>(
+    val item: T,        // ✅ Allowed: 'val' only has a getter (T comes OUT)
+    // var mutable: T   // ❌ Error: 'var' has a setter (T goes IN)
+) {
+    fun get(): T = item // ✅ Allowed: T is a return type (T comes OUT)
+
+    // fun put(newItem: T) {} // ❌ Error: T is a parameter (T goes IN)
+}
+
+//val or var is optional in a primary constructor, unless you want to access that parameter inside a regular function
+class Box<out T>(item: T) {
+    // ✅ VALID: Used immediately to initialize a property
+    private val storedItem: T = item
+    init {
+        // ✅ VALID: Used inside an init block
+        println("Created with $item")
+    }
+    // ❌ ERROR: 'item' no longer exists by the time get() runs
+    // fun get(): T = item 
+
+    // ✅ VALID: Uses the saved property instead
+    fun get(): T = storedItem
+}
+```
+
+Contravariance  
+Contravariance (in) allows a write-only generic type that accepts a supertype (like Printer<Number>) to be safely treated as one that accepts a specific subtype (like Printer<Int>)   
+```kotlin
+// 'in' means T only goes IN (used as a function parameter)
+interface Printer<in T> {
+    fun printValue(item: T)
+}
+
+class NumberPrinter : Printer<Number> {
+    override fun printValue(item: Number) {
+        println("Printing number: $item")
+    }
+}
+
+fun main() {
+    val numberPrinter: Printer<Number> = NumberPrinter()
+
+    // ✅ VALID! Supertype (Printer<Number>) assigned to Subtype (Printer<Int>)
+    val intPrinter: Printer<Int> = numberPrinter 
+
+    intPrinter.printValue(42) // Safely passes an Int into NumberPrinter
+}
+
+
+class Consumer<in T>(
+    item1: T,               // ✅ ALLOWED: Plain parameter (no getter generated)
+    private val item2: T,   // ✅ ALLOWED: Private (outside code cannot call the getter)
+    private var item3: T,   // ✅ ALLOWED: Private (outside code cannot read or write it)
+
+    // val item4: T,        // ❌ ERROR: Public 'val' generates a public getter (T comes OUT)
+    // var item5: T         // ❌ ERROR: Public 'var' ALSO generates a public getter (T comes OUT)
+) {
+    fun accept(newItem: T) {
+        item3 = newItem     // ✅ ALLOWED: You can update a private var internally
+    }
+}
+```
+
+Use-site variance
+Use-site variance (type projection) is when you apply out or in directly to a variable or function parameter of an invariant class (like MutableList<T>), temporarily restricting it to be read-only or write-only at that specific spot   
+```kotlin
+// 'from' only produces/ready only T (out) | 'to' only consumes/write only T (in)
+fun <T> copyItems(from: MutableList<out T>, to: MutableList<in T>) {
+    for (item in from) {
+        to.add(item) // Reads T from 'from', writes T into 'to'
+    }
+    //item.add(..) // compile error
+    //to[0] // compile error
+}
+
+fun main() {
+    val ints: MutableList<Int> = mutableListOf(1, 2, 3)
+    val numbers: MutableList<Number> = mutableListOf(9.9)
+
+    copyItems(from = ints, to = numbers) // ✅ Copies Ints into a Number list safely!
+}
+```
