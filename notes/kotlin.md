@@ -1841,3 +1841,85 @@ fun setup() {
     println(config)
 }
 ```
+
+#### Kotlin FLOWS
+A Flow builder is a factory function in Kotlin Coroutines used to create a Flow stream   
+1.flow { ... } general purpose flow builder   
+2.val staticFlow = flowOf("Apple", "Banana") ,  fixed set of known values   
+3.val listFlow = listOf(10, 20, 30).asFlow() , An extension function that converts existing collections, ranges, or sequences into a Flow   
+4.channelFlow { ... } & callbackFlow { ... } , Use these when values are produced concurrently from multiple coroutines or from callback-based APIs   
+//emptyFlow() is a built-in flow builder, When collecting an emptyFlow(), the collect { ... } lambda block never executes because there are no values emitted to trigger it, and the flow completes immediatel   
+
+```kotlin
+//collect fun
+fun myFlows() : Flow<Int> = flow {
+    println("Emitting 1")
+    emit(1)
+    println("Emitting 2")
+    emit(2)
+}
+     suspend fun flowBuilder(){
+         myFlows().collect { value ->
+        delay(500)
+        println("Collected $value")
+    }
+}
+//flow executes sequentially on a single coroutine
+// Output order: Emitting 1 -> Collected 1 -> Emitting 2 -> Collected 2
+//producer (flow { ... }) and the collector (collect { ... }) run strictly one step at a time, waiting for each other to finish before moving on
+//.collectIndexed { index, value ->.. also runs sequentially
+```
+
+###### flows -> collectLatest
+```kotlin
+//collectLatest fun is concurrent (not sequential) and runs the producer and the collector block in different coroutines
+suspend fun collectLatest() {
+    myFlows().collectLatest { value ->
+        delay(500)
+        println("Collected $value")
+    }
+}
+//Emitting 1 , Emitting 2 , Collected 2
+//collectLatest uses mapLatest fun internally
+```
+
+###### flows -> firstOrNull() , first()
+val result = emptyFlow<String>().firstOrNull()
+println(result) // Prints: null (instead of crashing)
+//Unlike .first(), it prevents your app from crashing with a NoSuchElementException
+
+
+###### flows -> single()
+.single() is a strict terminal operator that expects a Flow to emit exactly one value and then complete, throwing an exception if the flow emits zero values or more than one value    
+Unlike .first() (which grabs the first item and cancels the rest), .single() keeps listening after the first item just to verify that no second item arrives  
+```kotlin
+    val valid = flowOf("Success").single()
+    println(valid) // Prints: Success
+
+    // 2. Empty: Throws NoSuchElementException
+    // emptyFlow<String>().single()
+
+    // 3. Multiple items: Throws IllegalArgumentException ("Flow has more than one element")
+    // flowOf("One", "Two").single()
+//.singleOrNull() return null and 
+//Yes, both .single() and .singleOrNull() hold the first emitted value in memory and keep waiting until the flow completes (or until a second item arrives)
+```
+###### flows -> toList() ,toSet()
+val list: List<Int> = numberFlow.toList() //Collects all items in order (keeps duplicates)     
+val set: Set<Int> = numberFlow.toSet() // Collects unique items only (removes duplicates)   
+
+###### flows -> .count()
+val numbers = flowOf(10, 25, 30, 45)     
+val totalCount = numbers.count()               // Returns: 4     
+val evenCount = numbers.count { it % 2 == 0 }  // Returns: 2 (10 and 30)  
+
+###### flows -> .reduce()
+val numbers = flowOf(1, 2, 3, 4)     
+val sum = numbers.reduce { accumulator, value ->   
+accumulator + value   
+} , sum = 10  
+
+###### flows -> .fold()  
+val sumWithBonus = numbers.fold(initial = 100) { accumulator, value ->   
+accumulator + value   
+} , sumWithBonus = 110   
