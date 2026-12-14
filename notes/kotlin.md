@@ -1032,7 +1032,9 @@ Data classes are designed purely to hold data. The compiler automatically genera
 The compiler generates equals(), toString(), copy() , hashCode()  and componentN() functions (which enable destructuring)   
 The primary constructor must have at least one parameter marked with val or var. Data classes cannot be abstract, open, sealed, or inner    
 Only properties declared in the primary constructor are used in the generated equals(), toString(), copy()  , hashCode()  ,  componentN() , implementations. Properties declared inside the class body are ignored by these functions.     
-data class can implement interfaces and extend from an abstract or open class   
+data class can implement interfaces and extend from an abstract or open class  
+Pair and Triple are built-in Kotlin data classes for grouping 2 or 3 values together quickly without creating a dedicated data class.   
+
 
 ```kotlin
 data class User(val id: Int, val name: String) {
@@ -1635,6 +1637,207 @@ fun main() {
     val maxVersion = findMax(Version(1), Version(2)) // ✅ Works!
     // findMax(Version(1), "v2") // ❌ COMPILER ERROR: Cannot compare Version to String
 }
+```
+#### Delegation 1.Class or Interface delegation
+
+Delegation is a design pattern where an object hands off a task or responsibility to another helper object instead of handling it directly   
+```kotlin
+interface MediaPlayer {
+    val volume: Int
+    fun play()
+    fun stop()
+}
+
+class BasicPlayer : MediaPlayer {
+    override val volume = 50
+    override fun play() = println("Playing audio")
+    override fun stop() = println("Stopped audio")
+}
+
+// Delegates 'volume' and 'stop()' to basicPlayer, but overrides 'play()'
+class CustomPlayer(basicPlayer: MediaPlayer) : MediaPlayer by basicPlayer {
+    override fun play() {
+        println("Custom equalizer enabled!")
+    }
+}
+```
+
+#### Delegation 2.Property delegation
+Property delegation lets a property hand off its get() and set() logic to a separate helper object using the by keyword, allowing you to reuse common property behaviors (like lazy loading, caching, or validation) without repeating boilerplate getters and setters.    
+```kotlin
+//private var data: String = "" or private val data: String = "" 
+class MyDelegates(private var data: String = "") : ReadOnlyProperty<Any?, String> {
+    //thisRef , object which owns the delegated property.
+    //property,contains meta data
+    override fun getValue(thisRef: Any?, property: KProperty<*>): String {
+        
+    }
+}
+
+val readOnlyString : String by MyDelegates("data value")
+
+class MyDelegates(private var data: String = "Default Value") : ReadWriteProperty<Any?, String> {
+    override fun getValue(thisRef: Any?, property: KProperty<*>): String = data
+
+    override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) {
+        data = value
+    }
+}
+
+```
+Property delegation (by ...) is useful when multiple properties share the same getting/setting logic and you want to avoid repeating boilerplate code across your classes.
+Instead of copying the same custom getter, setter, caching, or validation logic into every property, you wrap it once in a delegate class and reuse it with by   
+lazy delegation is strictly for val (read-only) properties and works with all data types—both primitives and complex objects (including nullable types)   
+By default (LazyThreadSafetyMode.SYNCHRONIZED), it enters a synchronized lock so multiple threads don't compute it twice   
+
+#### Delegation 3.Delegates.observable
+Use observable when you want to trigger a side effect (like logging, updating UI, or notifying listeners) every time a var is assigned a new value    
+```kotlin
+import kotlin.properties.Delegates
+class User {
+var name: String by Delegates.observable("Guest") { prop, old, new ->
+println("${prop.name} changed from '$old' to '$new'")
+}
+}
+
+fun main() {
+val user = User()
+user.name = "Alice" // Prints: name changed from 'Guest' to 'Alice'
+user.name = "Bob"   // Prints: name changed from 'Alice' to 'Bob'
+}
+//Even if you assign the exact same value—e.g., user.name = "Bob" again—the callback still triggers unless you add an if (old != new) check inside.
+```
+#### Delegation 4.Delegates.vetoable
+Use vetoable when you want to inspect a proposed value and decide whether to accept or reject it.   
+```kotlin
+import kotlin.properties.Delegates
+class BankAccount {
+    var balance: Int by Delegates.vetoable(100) { _, old, new ->
+        if (new >= 0) {
+            true  // Accept the change
+        } else {
+            println("Rejected negative balance: $new. Keeping $old.")
+            false // Veto (reject) the change
+        }
+    }
+}
+
+fun main() {
+    val account = BankAccount()
+    account.balance = 50   // Accepted -> balance is 50
+    account.balance = -20  // Rejected -> balance remains 50
+}
 
 
+//ObservableProperty
+
+// Custom delegate that validates AND only notifies on distinct changes
+class DistinctPositiveInt(initial: Int, private val onChanged: (Int) -> Unit) :
+    ObservableProperty<Int>(initial) {
+
+    override fun beforeChange(property: KProperty<*>, oldValue: Int, newValue: Int): Boolean {
+        return newValue > 0 && newValue != oldValue
+    }
+
+    override fun afterChange(property: KProperty<*>, oldValue: Int, newValue: Int) {
+        onChanged(newValue)
+    }
+}
+
+class Timer {
+    var intervalMs: Int by DistinctPositiveInt(1000) { newInterval ->
+        println("Restarting timer with interval: $newInterval ms")
+    }
+}
+//1000 in the constructor does not invoke beforeChange or afterChange
+//timer.intervalMs = 500 ,beforeChange runs
+//500 > 0 (true) AND 500 != 1000 (true)
+//Returns true, giving permission to proceed.
+//ObservableProperty updates its stored value from 1000 to 500
+//afterChange run
+```
+
+#### Delegation 4.Map Delegation
+Map delegation in Kotlin lets you store class property values inside a Map (for val) or MutableMap (for var), using each property's name as the map key   
+```kotlin
+class User(private val data: Map<String, Any?>) {
+    val name: String by data
+    val age: Int by data
+}
+
+class Config(val map: MutableMap<String, Any?>) {
+    var theme: String by map //// Cannot be edited  if it is val
+    var notificationsEnabled: Boolean by map
+}
+
+fun main() {
+    val userMap = mapOf(
+        "name" to "Aarav",
+        "age" to 25
+    )
+
+    val user = User(userMap)
+    println(user.name) // Aarav
+    println(user.age)  // 25
+
+
+
+    val configMap = mutableMapOf<String, Any?>(
+        "theme" to "light",
+        "notificationsEnabled" to true
+    )
+
+    val config = Config(configMap)
+    config.theme = "dark" // Updates configMap["theme"] to "dark"
+}
+```
+
+#### Kotlin Contracts
+Kotlin Contracts are a compiler feature (kotlin.contracts) that lets a function explicitly tell the Kotlin compiler guarantees about its behavior—enabling smarter null-safety smart casts and variable initialization checks.  
+```kotlin
+//Problem Contracts Solve
+fun isValidString(str: String?): Boolean {
+    return !str.isNullOrBlank()
+}
+
+fun printLength(text: String?) {
+    if (isValidString(text)) {
+        // ❌ Compiler error without a contract:
+        // "Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver"
+        println(text.length)
+    }
+}
+
+//Solution
+@OptIn(ExperimentalContracts::class)
+fun isValidString(str: String?): Boolean {
+    contract {
+        returns(true) implies (str != null)
+    }
+    return !str.isNullOrBlank()
+}
+
+fun printLength(text: String?) {
+    if (isValidString(text)) {
+        // ✅ Smart-casted automatically to non-null String!
+        println(text.length)
+    }
+}
+
+
+@OptIn(ExperimentalContracts::class)
+inline fun runOnce(block: () -> Unit) {
+    contract {
+        callsInPlace(block, InvocationKind.EXACTLY_ONCE)
+    }
+    block()
+}
+
+fun setup() {
+    val config: String
+    runOnce {
+        config = "Initialized" // ✅ Allowed ONLY because of InvocationKind.EXACTLY_ONCE
+    }
+    println(config)
+}
 ```
