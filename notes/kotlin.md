@@ -1937,7 +1937,7 @@ val result = withTimeoutOrNull(1200L) {
     }
 // Prints 1 and 2, then times out. `result` will be null.
 
-###### flows -> .filter()
+###### flows -> .Filtering operators
 flowOf(1,2,3,4).filter{ it%2 == 0 } //Emits 2,4  
 flowOf(1,2,3,4).filterNot{ it%2=0} //Emits 1,3  
 flowOf(1, "hello").filterIsInstance<Int>()  //Emits 1  
@@ -1951,4 +1951,22 @@ flowOf(1, 1, 2, 2, 1).distinctUntilChanged().collect { println(it) } // Output: 
  
 flowOf("kotlin", "KOTLIN", "Kotlin", "Java", "java")      
 .distinctUntilChanged { old, new -> old.equals(new, ignoreCase = true) }     
-.collect { println(it) } // Output: kotlin, Java    
+.collect { println(it) } // Output: kotlin, Java  
+
+
+###### flows -> .Filtering Transforming
+flowOf(1, 2, 3).map { it * 10 } // Output: 10, 20, 30  
+
+flowOf("10", "abc", "25").mapNotNull { it.toIntOrNull() }  // Output: 10, 25  
+
+flowOf("A", "B").transform { task -> emit(" $task1") }.collect {} //A1,B1   
+
+flowOf("A").withIndex().collect { (index, value) ->} // index = 0 , value  = A  
+
+flowOf(1,2).scan(0){acc,value -> acc + value} .collect { }  // Output: 0, 1, 3   
+Works like fold, except it emits every intermediate accumulated result as a flow—including the initial    
+
+flowOf(1, 2).runningReduce{ acc, value -> acc + value } .collect {  } //1,3   
+If the upstream flow is empty, .runningReduce emits nothing, whereas .scan still emits its initial value     
+
+
