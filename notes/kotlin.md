@@ -2063,3 +2063,71 @@ repository.fetchItems()
     .onCompletion { hideNetworkIndicator() }   // Always clean up when done
     .collect { state -> render(state) }
 ```
+
+
+###### flows -> Context Preservation & Threading
+=> Context Preservation   
+emit() must always be called from the same coroutine context that started collection(whichever coroutine calls .collect())  
+```kotlin
+// ❌ CRASHES AT RUNTIME:
+// IllegalStateException: Flow invariant is violated:
+// Flow was collected in [Main], but emission happened in [IO].
+fun fetchUser(): Flow<User> = flow {
+    withContext(Dispatchers.IO) {
+        val user = api.getUser()
+        emit(user) // ❌ Violates context preservation!
+    }
+}
+```
+=> flowOn()
+.flowOn() is the proper way to change the execution context of a flow. It creates a concurrent boundary (with a buffer channel under the hood) that affects everything above (upstream of) it, while leaving everything below (downstream of) it untouched    
+```kotlin
+fun fetchUser(): Flow<User> = flow {
+    // Runs on Dispatchers.IO
+    val user = api.getUser()
+    emit(user)
+}.map { user -> enrichProfile(user) } // Still runs on Dispatchers.IO
+    .flowOn(Dispatchers.IO)              // ⬆️ Everything ABOVE runs on IO
+    .map { profile -> formatForUi(profile) } // ⬇️ Runs on Collector's context (e.g., Main)
+```
+=> .launchIn(scope) terminal operator
+It launches the flow's collection inside the given CoroutineScope (such as viewModelScope or lifecycleScope) and returns a Job so you can cancel it if needed    
+```kotlin
+// Standard approach (nested):
+viewModelScope.launch {
+    repository.userUpdates
+        .catch { e -> showError(e) }
+        .collect { user -> updateUi(user) }
+}
+
+// Cleaner approach with .launchIn():
+repository.userUpdates
+    .onEach { user -> updateUi(user) }
+    .catch { e -> showError(e) }
+    .launchIn(viewModelScope) // Starts collecting on viewModelScope's context
+//It is typically paired with .onEach { ... } and .catch { ... } to avoid deeply nested launch { collect { ... } } blocks
+```
+```kotlin
+repository.fetchItems()             // 1. Runs on Dispatchers.IO (via flowOn)
+    .map { heavyParsing(it) }       // 2. Runs on Dispatchers.Default (via flowOn)
+    .flowOn(Dispatchers.Default)
+    .onEach { renderOnScreen(it) }  // 3. Runs on Main (from viewModelScope)
+    .catch { showError(it) }        // 4. Runs on Main
+    .launchIn(viewModelScope)       // Starts collection on Main
+```
+
+###### flows -> Exception Handling
+=> Declarative .catch { e -> ... }    
+.catch intercepts exceptions thrown by any operator above it in the pipeline and lets you log the error, rethrow it, or emit() a fallback value downstream       
+.catch automatically ignores CancellationException so coroutine cancellation always propagates properly.      
+
+=> try{..}catch()   
+Wrapping .collect() in a traditional try-catch block catches exceptions thrown anywhere upstream as well as exceptions thrown inside the .collect block itself   
+
+=> .retry(retries) { cause -> ... }   
+.retry catches it and re-collects the entire upstream flow from the beginning up to retries times (defaults to Long.MAX_VALUE), as long as the predicate returns true    
+if retries = 3 then the upstream flow can run a maximum of 4 times  including initial    
+
+=> .retryWhen { cause, attempt -> ... }   
+.retryWhen gives you the zero-based attempt index (0L on the first failure, 1L on the second, etc.), making it ideal for exponential backoff and logging retry counts    
+
