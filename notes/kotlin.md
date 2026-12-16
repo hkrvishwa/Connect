@@ -1922,4 +1922,17 @@ accumulator + value
 ###### flows -> .fold()  
 val sumWithBonus = numbers.fold(initial = 100) { accumulator, value ->   
 accumulator + value   
-} , sumWithBonus = 110   
+} , sumWithBonus = 110  
+
+###### flows -> .withTimeoutOrNull()
+val result = withTimeoutOrNull(1200L) {
+    flow {
+        for (i in 1..5) {
+        delay(500L)
+        emit(i)
+        println("Emitted $i")
+        }
+    }.collect { println("Collected $it") }
+    "Completed" // Returned if flow finishes within 1200ms
+    }
+// Prints 1 and 2, then times out. `result` will be null.
