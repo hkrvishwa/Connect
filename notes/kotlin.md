@@ -1936,3 +1936,19 @@ val result = withTimeoutOrNull(1200L) {
     "Completed" // Returned if flow finishes within 1200ms
     }
 // Prints 1 and 2, then times out. `result` will be null.
+
+###### flows -> .filter()
+flowOf(1,2,3,4).filter{ it%2 == 0 } //Emits 2,4  
+flowOf(1,2,3,4).filterNot{ it%2=0} //Emits 1,3  
+flowOf(1, "hello").filterIsInstance<Int>() //Emits 1  
+flowOf(1, null).filterNotNull().collect { println(it) } //Emits 1  
+flowOf("A", "B", "C", "D").take(2).collect { println(it) } // A , B    
+flowOf(2, 4, 5, 6, 8).takeWhile { it % 2 == 0 } // Output: 2, 4    
+flowOf(10, 20, 30, 40).drop(2) // Output: 30, 40   
+flowOf(1, 2, 5, 2, 1).dropWhile { it < 3 } // Output: 5, 2, 1  
+flowOf(1, 1, 2, 2, 1).distinctUntilChanged().collect { println(it) } // Output: 1, 2, 1 . Filters out consecutive duplicate values.     
+.distinctUntilChangedBy { it.id }  
+ 
+flowOf("kotlin", "KOTLIN", "Kotlin", "Java", "java")      
+.distinctUntilChanged { old, new -> old.equals(new, ignoreCase = true) }     
+.collect { println(it) } // Output: kotlin, Java    
