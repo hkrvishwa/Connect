@@ -1883,7 +1883,7 @@ suspend fun collectLatest() {
 //collectLatest uses mapLatest fun internally
 ```
 
-###### flows -> firstOrNull() , first()
+###### flows -> Terminal Operators 
 val result = emptyFlow<String>().firstOrNull()
 println(result) // Prints: null (instead of crashing)
 //Unlike .first(), it prevents your app from crashing with a NoSuchElementException
@@ -1954,7 +1954,7 @@ flowOf("kotlin", "KOTLIN", "Kotlin", "Java", "java")
 .collect { println(it) } // Output: kotlin, Java  
 
 
-###### flows -> .Filtering Transforming
+###### flows -> Transforming Transforming
 flowOf(1, 2, 3).map { it * 10 } // Output: 10, 20, 30  
 
 flowOf("10", "abc", "25").mapNotNull { it.toIntOrNull() }  // Output: 10, 25  
@@ -1970,3 +1970,85 @@ flowOf(1, 2).runningReduce{ acc, value -> acc + value } .collect {  } //1,3
 If the upstream flow is empty, .runningReduce emits nothing, whereas .scan still emits its initial value     
 
 
+###### flows -> Time & Rate Control
+=> debounce()   
+```kotlin
+
+flow {
+    emit("K")
+    delay(100)
+    emit("Ko")
+    delay(100)
+    emit("Kot")
+    delay(400) // Pause > 300ms -> "Kot" is emitted!
+    emit("Kotlin")
+    // Flow completes -> "Kotlin" is emitted immediately
+}.debounce(300L).collect { println(it) }
+// Output:  Kot , Kotlin
+
+searchQueryFlow
+    .debounce(300L)               // Wait until user stops typing for 300ms
+    .map { it.trim() }            // Clean whitespace
+    .filter { it.length >= 2 }    // Ignore 1-character queries
+    .distinctUntilChanged()       // Don't re-search identical text
+    .flatMapLatest { query ->     // Cancel previous API call if user types again
+        api.search(query)
+    }
+    .collect { results -> updateUi(results) }
+
+```
+1. Constant resetting: As long as items keep arriving faster than 300 ms apart, nothing gets emitted—the timer just keeps restarting from 0 on every emission.   
+2. Only the latest survives: Intermediate objects ("A", "AB") are never queued; each new object overwrites the previous pending object.   
+3. Instant flush on close: If the upstream flow completes or closes before the 300 ms finishes, debounce doesn't wait—it immediately emits whatever single object it was holding.   
+4. You can also pass a dynamic lambda .debounce { item -> if (item.isEmpty()) 0L else 300L } to skip the delay when clearing a search box      
+
+
+=> sample(periodMillis)   
+Checks the flow on a strict periodic timer (e.g., every 500ms). At each tick, if new data arrived during that window, it emits only the latest item; if nothing new arrived, it emits nothing for that tick.      
+```kotlin
+flow {
+    repeat(10) { i ->
+        emit(i)
+        delay(100) // Emits every 100ms: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
+    }
+}.sample(350L)
+ .collect { println(it) } // output : 3, 6
+```
+
+=> .delayEach(timeMillis) (Custom Extension via .onEach)  
+you can write it directly with .onEach { delay(timeMillis) }     
+Flow is sequential by default, delaying inside .onEach suspends the upstream producer until the delay finishes   
+```kotlin
+// Optional helper extension
+fun <T> Flow<T>.delayEach(timeMillis: Long): Flow<T> = onEach { delay(timeMillis) }
+
+flowOf("A", "B", "C")
+    .delayEach(500L)
+    .collect { println("${System.currentTimeMillis()}: $it") }
+// Output:
+// (500ms) -> A
+// (1000ms) -> B
+// (1500ms) -> C
+```
+
+###### flows -> Lifecycle & Side-Effect Hooks
+
+.onStart { ... }     
+When it triggers -> Right before the flow starts collecting upstream.  	  
+can emit -> Yes      
+Receives exceptions? -> No    
+
+.onEach { value -> ... }        
+When it triggers -> Right before each individual value is passed downstream.   
+can emit -> No (passes value through unchanged)    
+Receives exceptions? ->No     
+
+.onCompletion { cause -> ... }      
+When it triggers ->After the flow finishes (normally, via exception, or via cancellation).    
+can emit ->Yes (only if cause == null)    
+Receives exceptions? ->Yes (cause: Throwable?)    
+
+.onEmpty { ... }       
+When it triggers ->After the flow completes normally without emitting a single item.      
+can emit -> Yes        
+Receives exceptions? -> No       
