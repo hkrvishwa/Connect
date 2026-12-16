@@ -2126,8 +2126,30 @@ Wrapping .collect() in a traditional try-catch block catches exceptions thrown a
 
 => .retry(retries) { cause -> ... }   
 .retry catches it and re-collects the entire upstream flow from the beginning up to retries times (defaults to Long.MAX_VALUE), as long as the predicate returns true    
-if retries = 3 then the upstream flow can run a maximum of 4 times  including initial    
+if retries = 3 then the upstream flow can run a maximum of 4 times  including initial   
+fails 3rd retry(4th upstream) retry stops catching the exception and throws it downstream to your collector (or a subsequent .catch block)        
 
 => .retryWhen { cause, attempt -> ... }   
 .retryWhen gives you the zero-based attempt index (0L on the first failure, 1L on the second, etc.), making it ideal for exponential backoff and logging retry counts    
 
+```kotlin
+api.fetchUserFlow()
+    .retry(retries = 3) { cause ->
+        if (cause is IOException) true else false
+    }
+    .catch { e -> emit(User.GUEST) } // Runs only if all 3 retries fail
+    .collect { user -> showUser(user) }
+
+api.fetchUserFlow()
+    .retryWhen { cause, attempt ->
+        if (cause is IOException && attempt < 3) {
+            val backoffMillis = 1000L * (attempt + 1) // 1s, 2s, 3s
+            delay(backoffMillis)
+            true // Retry upstream
+        } else {
+            false // Stop retrying and propagate the exception downstream
+        }
+    }
+    .catch { e -> emit(User.GUEST) }
+    .collect { user -> showUser(user) }
+```
