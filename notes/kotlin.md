@@ -2171,3 +2171,59 @@ Drops the newly arriving item and keeps what's already queued
 
 
 ###### flows ->  Flattening Flows
+When an upstream emission triggers a new inner Flow (such as making a network call or database query for each emitted item), you end up with a Flow<Flow<T>>. Flattening operators merge those inner flows back into a single Flow<T> using three distinct concurrency strategies:     
+.flatMapConcat(), .flatMapMerge(), and .flatMapLatest()     
+
+=>flatMapConcat{...}   
+Waits for each inner flow to complete entirely before collecting the next one. It is a shortcut for .map(transform).flattenConcat().  
+use = Sequential uploads, ordered database writes, or dependent API calls where strict ordering matters.    
+
+=>.flatMapMerge(concurrency) { ... }   
+.flatMapMerge launches inner flows concurrently (up to DEFAULT_CONCURRENCY = 16 by default) and emits their values downstream as soon as any of them produces a result. It is equivalent to .map { ... }.flattenMerge(concurrency)    
+
+=> .flatMapLatest { ... }   
+.flatMapLatest cancels any currently running inner flow the instant a new value arrives from the outer flow, immediately switching to the newest inner flow    
+use = Reactive UI state driven by user selections—for example, switching selected user IDs, changing filter chips, or typing in a search box     
+
+```kotlin
+fun requestFlow(i: Int): Flow<String> = flow {
+    emit("$i: First")
+    delay(500)
+    emit("$i: Second")
+}
+
+val outerFlow = (1..3).asFlow().onEach { delay(100) }
+
+outerFlow
+    .flatMapConcat { requestFlow(it) }
+    .collect { println(it) }
+// Output (takes ~1500ms total):
+// 1: First
+// 1: Second
+// 2: First
+// 2: Second
+// 3: First
+// 3: Second
+
+
+outerFlow
+    .flatMapMerge(concurrency  = 5) { requestFlow(it) }
+    .collect { println(it) }
+// Output (takes ~700ms total):
+// 1: First
+// 2: First
+// 3: First
+// 1: Second
+// 2: Second
+// 3: Second
+
+outerFlow
+    .flatMapLatest { requestFlow(it) }
+    .collect { println(it) }
+// Output (takes ~700ms total):
+// 1: First  (cancelled at 200ms when 2 arrives)
+// 2: First  (cancelled at 300ms when 3 arrives)
+// 3: First
+// 3: Second (completes because no new outer item arrives)
+
+```
