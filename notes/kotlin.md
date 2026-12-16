@@ -2168,3 +2168,6 @@ Drops the newly arriving item and keeps what's already queued
 
 • .conflate() lets the collector finish processing its current item before grabbing the newest one.    
 • .collectLatest { ... } cancels the currently running collector block immediately whenever a new item arrives, restarting collection with the new value.    
+
+
+###### flows ->  Flattening Flows
