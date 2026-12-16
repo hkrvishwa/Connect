@@ -1940,7 +1940,7 @@ val result = withTimeoutOrNull(1200L) {
 ###### flows -> .filter()
 flowOf(1,2,3,4).filter{ it%2 == 0 } //Emits 2,4  
 flowOf(1,2,3,4).filterNot{ it%2=0} //Emits 1,3  
-flowOf(1, "hello").filterIsInstance<Int>() //Emits 1  
+flowOf(1, "hello").filterIsInstance<Int>()  //Emits 1  
 flowOf(1, null).filterNotNull().collect { println(it) } //Emits 1  
 flowOf("A", "B", "C", "D").take(2).collect { println(it) } // A , B    
 flowOf(2, 4, 5, 6, 8).takeWhile { it % 2 == 0 } // Output: 2, 4    
