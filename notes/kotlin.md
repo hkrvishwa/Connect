@@ -2225,5 +2225,72 @@ outerFlow
 // 2: First  (cancelled at 300ms when 3 arrives)
 // 3: First
 // 3: Second (completes because no new outer item arrives)
-
 ```
+
+###### flows -> Combining Multiple Flows
+
+=> merge(f1, f2, ...) (Concurrent Interleaving)    
+it collects all input flows concurrently and forwards every emission downstream the moment it arrives. All flows must share a common type      
+
+```kotlin
+val numbers = flowOf(1, 2, 3).onEach { delay(100) }       // 1 (100ms), 2 (200ms), 3 (300ms)
+val letters = flowOf("A", "B").onEach { delay(250) }     // A (250ms), B (500ms)
+
+merge(numbers, letters) // Resulting type: Flow<Any>
+    .collect { println(it) }
+// Output:
+// 1 (100ms)
+// 2 (200ms)
+// A (250ms)
+// 3 (300ms)
+// B (500ms)
+```
+
+=> .zip(other) { a, b -> ... } (1-to-1 Pairing)     
+.zip waits until both flows have an unprocessed item, pairs them together in order (1st with 1st, 2nd with 2nd), and stops immediately when either flow finishes    
+```kotlin
+numbers.zip(letters) { num, letter -> "$num$letter" }
+    .collect { println(it) }
+// Output:
+// 1A (at 250ms — 1 waited for A)
+// 2B (at 500ms — 2 waited for B)
+// (3 is never emitted because `letters` completed after "B")
+```
+=> .combine(other) { a, b -> ... } (Latest Values Together)    
+.combine waits until every source flow has emitted at least one initial value. After that, whenever any flow emits, the lambda runs immediately using the latest cached value from each flow   
+```kotlin
+numbers.combine(letters) { num, letter -> "$num$letter" }
+    .collect { println(it) }
+// Output:
+// 2A (at 250ms — `numbers` is already at 2 when `letters` emits A)
+// 3A (at 300ms — `numbers` emits 3, `letters` is still A)
+// 3B (at 500ms — `letters` emits B, `numbers` is still 3)
+//combine(flow1, flow2, flow3, ...) { ... }
+```
+ => combineTransform(f1, f2) { a, b -> ... }   
+ combineTransform combines .combine() with .transform(). Instead of returning a single mapped object on every update, you get a FlowCollector receiver so you can call emit() zero, one, or multiple times based on the latest values   
+ ```kotlin
+combineTransform(numbers, letters) { num, letter ->
+    if (num % 2 != 0) {
+        emit("Odd match: $num$letter")
+        emit("Verified!")
+    }
+    // Even numbers emit nothing
+}
+    .collect { println(it) }
+// Output:
+// Odd match: 3A
+// Verified!
+// Odd match: 3B
+// Verified!
+```
+
+###### flows -> StateFlow
+Cold Flow:  
+• A cold flow is lazy—it does nothing until someone collects it, and every collector starts its own independent execution from the beginning.   
+• A cold flow produces data on demand for a single subscriber, so no values are ever emitted or missed when nobody is listening   
+
+Hot Flow:   
+• A hot flow is active—it emits values independently of collectors and broadcasts the same stream to multiple subscribers at once.   
+• A hot flow produces data regardless of whether anyone is listening, meaning late or absent subscribers can miss emissions unless replay or state caching is configured   
+
