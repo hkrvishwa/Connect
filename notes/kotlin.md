@@ -2153,3 +2153,18 @@ api.fetchUserFlow()
     .catch { e -> emit(User.GUEST) }
     .collect { user -> showUser(user) }
 ```
+
+###### flows ->  Backpressure & Buffering
+Kotlin Flow runs sequentially—the upstream producer waits for the downstream collector to finish processing each item before emitting the next one. .buffer(), .conflate(), and BufferOverflow strategies break this sequential lockstep to handle backpressure (when a producer emits faster than a consumer can process).     
+
+=> buffer(capacity = 64,onBufferOverflow = BufferOverflow.SUSPEND)   
+// Producer suspends once 64 items are queued     
+
+=> .conflate() , capacity = 1 , BufferOverflow.DROP_OLDEST   
+// Overwrites the buffered item with the newest one   
+
+=> BufferOverflow.DROP_LATEST     
+Drops the newly arriving item and keeps what's already queued       
+
+• .conflate() lets the collector finish processing its current item before grabbing the newest one.    
+• .collectLatest { ... } cancels the currently running collector block immediately whenever a new item arrives, restarting collection with the new value.    
