@@ -2051,4 +2051,15 @@ Receives exceptions? ->Yes (cause: Throwable?)
 .onEmpty { ... }       
 When it triggers ->After the flow completes normally without emitting a single item.      
 can emit -> Yes        
-Receives exceptions? -> No       
+Receives exceptions? -> No  
+
+```kotlin
+repository.fetchItems()
+    .map<List<Item>, UiState<List<Item>>> { items -> UiState.Success(items) }
+    .onEmpty { emit(UiState.Empty) }           // If upstream emitted nothing
+    .onStart { emit(UiState.Loading) }         // Show spinner right away
+    .onEach { state -> analytics.track(state) } // Log every state transition
+    .catch { e -> emit(UiState.Error(e.message ?: "Unknown error")) }
+    .onCompletion { hideNetworkIndicator() }   // Always clean up when done
+    .collect { state -> render(state) }
+```
