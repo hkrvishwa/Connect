@@ -2656,4 +2656,7 @@ Why Channel Still Exists (What Flows Can't Do Cleanly)
 3. Imperative / callback bridging  
    • Non-coroutine callbacks (listeners, queues, producer-consumer handoffs) can push with trySend() directly into a queue without needing a flow builder.   
 4. Explicit stream termination   
-   • Channel has close() (no more items) and cancel() (drop & stop). StateFlow/SharedFlow are designed to stay open for the lifetime of their scope.   
+   • Channel has close() (no more items) and cancel() (drop & stop). StateFlow/SharedFlow are designed to stay open for the lifetime of their scope.     
+
+###### flows -> Callback & Concurrency Bridges
+
